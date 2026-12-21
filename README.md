@@ -40,3 +40,65 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ./build/MarketDemo --no-pause
 ```
+
+## Offline backtest (milestone 1)
+
+The default build also produces MarketCore and MarketBacktest. No external
+data, GUI, or third-party libraries are needed. After the build above, run
+
+```powershell
+.\build\Release\MarketBacktest.exe --fixture partial_fill --strategy btc_move
+```
+
+```sh
+./build/MarketBacktest --fixture partial_fill --strategy btc_move
+./build/MarketBacktest --fixture partial_fill --strategy btc_move --set threshold_bps=7
+./build/MarketBacktest --fixture partial_fill --strategy do_nothing
+```
+
+For core tests without the fixture CLI, configure a separate build. On Windows
+add the Visual Studio generator and architecture flags shown above.
+
+```sh
+cmake -S . -B build/core -DCMAKE_BUILD_TYPE=Release -DBUILD_BACKTEST_CLI=OFF
+cmake --build build/core --config Release
+ctest --test-dir build/core -C Release --output-on-failure
+```
+
+The fixture opens at time zero with BTC at $60,000. At 30 seconds a six
+basis point rise triggers one YES buy. The book changes 50 ms later.
+At 100 ms after submission the order takes four shares at $0.55 and three
+at $0.60. The remaining three cancel. Cash at close is $95.914500 after
+$0.085500 in fees. At 450 seconds YES pays out, leaving $102.914500
+(net +$2.914500). Both control commands keep the starting $100.
+
+Repeat `--set name=value` to override defaults without rebuilding.
+
+| Setting | Default | Allowed values |
+| --- | --- | --- |
+| starting_cash_usd | 100 | Nonnegative USD fitting signed 64-bit microdollars |
+| fee_rate | 0.05 | 0 to 1 |
+| delay_ms | 100 | Nonnegative, microsecond precision, minimum effective delay 1 µs |
+| initial_tick_usd | 0.01 | Greater than 0 and less than 1 |
+| max_shares_per_outcome | 100 | 1 to 1,000,000 |
+| btc_move wait_seconds | 30 | 0 to 86,400 |
+| btc_move threshold_bps | 5 | 0 to 10,000 |
+| btc_move shares | 10 | 1 to 1,000,000 |
+| btc_move max_price | 0.60 | Greater than 0 and less than 1 |
+
+The last four names omit the strategy prefix on the command line. USD and
+rates accept six decimal places. Counts, seconds and basis points are integers.
+BTC is a signal only. A fall selects NO, whose asks mirror YES bids at
+$1 minus the bid. Both sides share depth until a level refresh or snapshot.
+Orders are immediate-or-cancel and use whole shares. The simulation assumes
+no further market impact. Fees per filled level are quantity × rate × price ×
+(1 − price), rounded half up to a microdollar. This rate is illustrative.
+Sales use FIFO cost. Expired shares remain pending until a recorded result
+pays $1 per winner and zero per loser. Missing results leave exposure open
+and the run incomplete. Cash excludes pending shares.
+
+To try another decision rule, copy `Move` in `src/sim/strategy.cpp`, edit
+`on_update`, then copy its registry entry with a new ID and factory.
+The engine creates fresh strategy state per market and run. A source supplies
+public market windows and a fresh ordered event cursor. Only the engine
+receives resolution events. The demo's $10 rule stays separate.
