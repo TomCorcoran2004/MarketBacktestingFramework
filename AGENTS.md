@@ -11,3 +11,16 @@
 - Represent money in integer minor units. Check ranges before extending the demo to external inputs or larger balances. Document currency, rounding, fees, fill timing and end-of-run valuation.
 - Process observations chronologically. Never use future data for decisions. Document any simplified execution assumptions in examples.
 - Add deterministic tests for changed behavior, including boundary prices, available cash, open positions and realized results. Ensure checks still run with NDEBUG. Update README examples when output changes.
+
+## Git workflow
+
+- Never push directly to main.
+- Never merge your own pull requests.
+- Start each task from the latest main branch.
+- Create a descriptive feature or fix branch.
+- Keep changes focused on the assigned task.
+- Compile and run tests before committing.
+- Push the completed branch to GitHub.
+- Open a pull request targeting main.
+- Include a summary, test results and known limitations.
+- Wait for human review and approval.
