@@ -1,3 +1,4 @@
+#include "cli.hpp"
 #include "sim/strategy.hpp"
 #ifdef ENABLE_PMDATA
 #include "data/pmdata.hpp"
@@ -44,17 +45,16 @@ int wmain(int argc, wchar_t** args) try {
 #else
 int main(int argc, char** argv) try {
 #endif
-    std::string path, slug, from, until, day;
-    bool inspect = false, validate = false;
-    std::string fixture, id = "btc_move";
-    std::map<std::string, std::string> raw;
+    if (argc == 1)
+        return interactive();
+    Options options;
     for (int i = 1; i < argc; ++i) {
         if (std::string_view(argv[i]) == "--validate") {
-            validate = true;
+            options.validate = true;
             continue;
         }
         if (std::string_view(argv[i]) == "--inspect") {
-            inspect = true;
+            options.inspect = true;
             continue;
         }
         if (i + 1 >= argc)
@@ -63,26 +63,38 @@ int main(int argc, char** argv) try {
         if (value.empty())
             throw std::invalid_argument("empty argument");
         if (key == "--data")
-            path = value;
+            options.path = value;
         else if (key == "--day")
-            day = value;
+            options.day = value;
         else if (key == "--market")
-            slug = value;
+            options.slug = value;
         else if (key == "--from")
-            from = value;
+            options.from = value;
         else if (key == "--until")
-            until = value;
+            options.until = value;
         else if (key == "--fixture")
-            fixture = value;
+            options.fixture = value;
         else if (key == "--strategy")
-            id = value;
+            options.id = value;
         else if (key == "--set") {
-            auto eq = value.find('=');
-            if (eq == value.npos || !raw.emplace(value.substr(0, eq), value.substr(eq + 1)).second)
-                throw std::invalid_argument("expected unique name=value");
+            options.set(value);
         } else
             throw std::invalid_argument("unknown option: " + key);
     }
+    return options.execute();
+} catch (const std::exception& e) {
+    std::cerr << e.what() << "\n";
+    return 1;
+}
+
+void Options::set(const std::string& assignment) {
+    auto eq = assignment.find('=');
+    if (eq == assignment.npos ||
+        !raw.emplace(assignment.substr(0, eq), assignment.substr(eq + 1)).second)
+        throw std::invalid_argument("expected unique name=value");
+}
+
+int Options::execute() const {
     if (!path.empty() && !fixture.empty())
         throw std::invalid_argument("choose --data or --fixture");
     if (inspect && validate)
@@ -156,7 +168,9 @@ int main(int argc, char** argv) try {
     }
     auto r = run(*source, config, factory);
     if (!path.empty())
-        std::cout << "Backwards receipts: " << r.backwards << ", invalid books: " << r.invalid_books
+        std::cout << "Markets replayed: " << r.closes.size()
+                  << "\nBackwards receipts: " << r.backwards
+                  << ", invalid books: " << r.invalid_books
                   << ", missing opening BTC: " << r.skipped << "\n";
     std::cout << "Orders: " << r.orders.size() << "\n";
     for (auto& q : r.orders)
@@ -185,7 +199,5 @@ int main(int argc, char** argv) try {
     } else
         std::cout << "\nIncomplete";
     std::cout << "\n";
-} catch (const std::exception& e) {
-    std::cerr << e.what() << "\n";
-    return 1;
+    return 0;
 }

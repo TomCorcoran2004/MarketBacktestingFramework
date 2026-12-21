@@ -2,6 +2,19 @@
 
 A C++ project for developing and testing market trading simulations.
 
+## Start in Visual Studio 2022
+
+Open this folder in Visual Studio, choose **Windows x64 Release with PMData**,
+then **Build → Build All**. Select **MarketBacktest.exe** and press **Ctrl+F5**.
+Leave startup arguments empty. The console prompts for the dataset, market
+or dates, strategy and settings after launch. Choose **1** for the built-in
+example, **2** to inspect files, **3** to validate, **4** to replay local
+history, or **0** to exit. Use **Test → Test Explorer** to run the tests.
+
+See the [Visual Studio setup and local dataset checks](docs/PMDATA-WINDOWS.md)
+for installer components, presets and expected results. The **fixtures only**
+preset works without the data libraries.
+
 ## Run the demo on Windows x64
 
 Copy MarketDemo.exe to your Desktop and double-click it. Press Enter to close.
@@ -12,25 +25,10 @@ all shares above $10. It assumes immediate fills at the observed price, no fees
 or slippage, and values open shares at the last price. Expect two sales and
 $100.90 in final equity, a $0.90 profit. This is a simulation only.
 
-## Build from source
+## Optional command-line builds and automation
 
-Install Visual Studio 2022 with Desktop development with C++, a Windows SDK
-and CMake 3.21 or later. In PowerShell from the repository root run
-
-```powershell
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release
-ctest --test-dir build -C Release --output-on-failure
-Copy-Item .\build\Release\MarketDemo.exe ([Environment]::GetFolderPath('Desktop'))
-```
-
-The C++20 demo has no third-party dependencies. To use the optional vcpkg
-manifest, set VCPKG_ROOT to your bootstrapped vcpkg checkout and use this
-configure command in a fresh build directory before building and testing.
-
-```powershell
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64 "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows-static
-```
+The numbered menu and command-line flags share the same simulation and
+validation code. Scripts can still supply arguments for noninteractive runs.
 
 On Linux with a C++20 compiler and CMake, run
 
@@ -44,11 +42,7 @@ ctest --test-dir build --output-on-failure
 ## Offline backtest (milestone 1)
 
 The default build also produces MarketCore and MarketBacktest. No external
-data, GUI, or third-party libraries are needed. After the build above, run
-
-```powershell
-.\build\Release\MarketBacktest.exe --fixture partial_fill --strategy btc_move
-```
+data, GUI, or third-party libraries are needed. For automated runs on Linux use
 
 ```sh
 ./build/MarketBacktest --fixture partial_fill --strategy btc_move
@@ -56,8 +50,7 @@ data, GUI, or third-party libraries are needed. After the build above, run
 ./build/MarketBacktest --fixture partial_fill --strategy do_nothing
 ```
 
-For core tests without the fixture CLI, configure a separate build. On Windows
-add the Visual Studio generator and architecture flags shown above.
+For Linux core tests without the fixture CLI, configure a separate build.
 
 ```sh
 cmake -S . -B build/core -DCMAKE_BUILD_TYPE=Release -DBUILD_BACKTEST_CLI=OFF
@@ -106,7 +99,7 @@ receives resolution events. The demo's $10 rule stays separate.
 ## Local PMData replay (milestone 2)
 
 See [Windows build and pre-merge checks](docs/PMDATA-WINDOWS.md) for the
-complete PowerShell procedure. The default build still needs no Arrow, GUI
+Visual Studio procedure. The default build still needs no Arrow, GUI
 or dataset. Enable the adapter with `-DENABLE_PMDATA=ON`. The vcpkg manifest
 selects Arrow 20 with Parquet and Zstandard. Linux builds with matching Arrow
 and Parquet CMake packages on the search path can use

@@ -2,6 +2,15 @@ cmake_minimum_required(VERSION 3.21)
 option(ENABLE_PMDATA "Read local PMData Parquet datasets" OFF)
 if(ENABLE_PMDATA)
     list(APPEND VCPKG_MANIFEST_FEATURES pmdata)
+    if(USE_VS_VCPKG AND NOT CMAKE_TOOLCHAIN_FILE)
+        find_file(CMAKE_TOOLCHAIN_FILE vcpkg.cmake
+            PATHS "$ENV{VCPKG_ROOT}" "$ENV{VSINSTALLDIR}/VC/vcpkg"
+            PATH_SUFFIXES scripts/buildsystems
+            NO_DEFAULT_PATH)
+        if(NOT CMAKE_TOOLCHAIN_FILE)
+            message(FATAL_ERROR "Install the vcpkg package manager in Visual Studio Installer or set VCPKG_ROOT, then delete the CMake cache and reconfigure.")
+        endif()
+    endif()
 endif()
 project(MarketBacktestingFramework LANGUAGES CXX)
 
@@ -31,7 +40,7 @@ add_library(MarketCore src/sim/source.cpp src/sim/strategy.cpp
 target_include_directories(MarketCore PUBLIC src)
 option(BUILD_BACKTEST_CLI "Build the offline fixture CLI" ON)
 if(BUILD_BACKTEST_CLI)
-    add_executable(MarketBacktest src/cli.cpp)
+    add_executable(MarketBacktest src/cli.cpp src/menu.cpp)
     target_link_libraries(MarketBacktest PRIVATE MarketCore)
 endif()
 if(BUILD_TESTING)
@@ -79,4 +88,15 @@ if(ENABLE_PMDATA AND BUILD_TESTING AND BUILD_BACKTEST_CLI)
     set_tests_properties(pm_validate pm_market pm_day PROPERTIES FIXTURES_REQUIRED pm_fixture)
     set_tests_properties(pm_day PROPERTIES PASS_REGULAR_EXPRESSION "Final cash: [$]939[.]376000")
     set_tests_properties(pm_market PROPERTIES PASS_REGULAR_EXPRESSION "Final cash: [$]102[.]914500")
+endif()
+
+if(BUILD_TESTING AND BUILD_BACKTEST_CLI)
+    add_test(NAME menu COMMAND "${CMAKE_COMMAND}"
+        "-DPROGRAM=$<TARGET_FILE:MarketBacktest>" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/menu.cmake")
+    if(ENABLE_PMDATA)
+        add_test(NAME menu_pmdata COMMAND "${CMAKE_COMMAND}"
+            "-DPROGRAM=$<TARGET_FILE:MarketBacktest>" -DHISTORICAL=ON
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/menu.cmake")
+        set_tests_properties(menu_pmdata PROPERTIES FIXTURES_REQUIRED pm_fixture)
+    endif()
 endif()

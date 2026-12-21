@@ -1,109 +1,84 @@
-# Windows pre-merge check for PMData
+# Run and test in Visual Studio 2022
 
-Use Windows 10/11 x64, Git, CMake 3.21+ and Visual Studio 2022 with
-**Desktop development with C++**, MSVC v143 and a Windows SDK. Run these
-blocks in the same PowerShell session from your repository root. Keep your
-dataset outside the checkout. The first build needs internet access and
-can take a while to compile Arrow. Replay and tests run offline.
+Use Visual Studio 2022 on Windows 10/11 x64. Everything below runs from the
+IDE. Leave the startup arguments empty.
 
-## 1. Build the review branch
+## Open and build
 
-Start with a clean working directory. If you already have a bootstrapped
-vcpkg checkout, set `$env:VCPKG_ROOT` to its directory. Otherwise this
-block installs a local copy under the ignored build directory.
+1. In **Visual Studio Installer**, select **Modify** on Visual Studio 2022.
+   Install **Desktop development with C++** with the MSVC v143 x64 tools,
+   a Windows SDK, **C++ CMake tools for Windows**, and **vcpkg package
+   manager**. Use an up-to-date Visual Studio 2022 installation.
+2. In Visual Studio, choose **Git → Clone Repository** for
+   `https://github.com/TomCorcoran2004/MarketBacktestingFramework.git`,
+   or **File → Open → Folder** for your existing checkout. Open the folder
+   containing `CMakePresets.json`. For PR #3, use **Git → Manage Branches**,
+   fetch, and check out `origin/feature/pmdata-replay` as a local branch.
+3. Choose the local machine and **Windows x64 Release with PMData**
+   (`windows-pmdata`) in the CMake configuration dropdown. If the presets
+   are missing, enable CMake presets under **Tools → Options → CMake →
+   General** and reopen the folder.
+4. Watch **View → Output → CMake**. The first configuration downloads and
+   builds Arrow, Parquet and Zstandard with vcpkg. This needs internet access
+   and may take a while. The preset uses the static x64 Windows triplet.
+   If CMake cannot find vcpkg, check the installer component, restart the
+   IDE and select **Project → Delete Cache and Reconfigure**. An existing
+   bootstrapped installation identified by `VCPKG_ROOT` also works.
+5. Select **Build → Build All**. In **Test → Test Explorer**, choose
+   **Run All Tests**. Expect 12 passing tests including the generated Parquet
+   data and menu sessions. Tests need no local dataset.
+6. Select **MarketBacktest.exe** in the startup item dropdown. Use
+   **Ctrl+F5** to run or **F5** to debug. Type a number at the console
+   prompt and press Enter. Results stay visible and the menu returns after
+   each operation. Enter **0** to exit.
 
-```powershell
-git fetch origin feature/pmdata-replay
-if ($LASTEXITCODE) { throw 'Fetch failed' }
-git switch --detach FETCH_HEAD
-if ($LASTEXITCODE) { throw 'Checkout failed' }
-git rev-parse HEAD
+The **Windows x64 Release fixtures only** preset skips vcpkg and Parquet.
+It supports the built-in example and six tests. To run the separate original
+demo, select **MarketDemo.exe** and press **Ctrl+F5**. Expect $100.90 equity
+and two sales. Switch back to **MarketBacktest.exe** for the checks below.
 
-if (!$env:VCPKG_ROOT) {
-    $env:VCPKG_ROOT = Join-Path $PWD 'build\vcpkg'
-    if (!(Test-Path "$env:VCPKG_ROOT\vcpkg.exe")) {
-        git clone --branch 2025.06.13 https://github.com/microsoft/vcpkg.git $env:VCPKG_ROOT
-        if ($LASTEXITCODE) { throw 'vcpkg clone failed' }
-        & "$env:VCPKG_ROOT\bootstrap-vcpkg.bat" -disableMetrics
-        if ($LASTEXITCODE) { throw 'vcpkg bootstrap failed' }
-    }
-}
-cmake -S . -B build/pm-win -G "Visual Studio 17 2022" -A x64 "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows-static -DENABLE_PMDATA=ON -DBUILD_TESTING=ON
-if ($LASTEXITCODE) { throw 'Configure failed' }
-cmake --build build/pm-win --config Release --parallel 2
-if ($LASTEXITCODE) { throw 'Build failed' }
-ctest --test-dir build/pm-win -C Release --output-on-failure
-if ($LASTEXITCODE) { throw 'CTest failed' }
-& .\build\pm-win\Release\MarketDemo.exe --no-pause
-$exe = (Resolve-Path '.\build\pm-win\Release\MarketBacktest.exe').Path
-& $exe --fixture partial_fill --strategy btc_move
-```
+## Check the built-in example
 
-Expect ten passing tests, demo equity of $100.90, and synthetic final
-cash of $102.914500. These checks exercise generated files only. They
-cannot establish compatibility with the Hugging Face files.
+Choose **1**. Press Enter twice to use `btc_move` and its defaults. Expect
+seven shares filled, $0.085500 fees and $102.914500 final cash. Repeat with
+**1**, **1**, **y** and enter **7** at `threshold_bps`. Leave other fields
+blank. Expect zero orders and $100.000000. Each run starts from defaults.
 
-## 2. Validate your local release
+## Check your local release before merging
 
-Edit only the path below. Choose the directory containing
-`markets.parquet`, `l2` and `chainlink_streams`. The validation report
-can be long. Keep the report local as it includes your paths.
+Use the PMData preset. The synthetic tests cannot establish compatibility
+with your Hugging Face files. Keep the dataset outside the checkout.
 
-```powershell
-$data = 'D:\Market Data\pm_dataset'
-if (!(Test-Path -LiteralPath (Join-Path $data 'markets.parquet'))) { throw 'Check dataset root' }
-& $exe --data $data --validate | Tee-Object -FilePath .\build\pm-win\validation.txt
-if ($LASTEXITCODE) { throw 'Check ERROR lines in validation.txt before replay' }
-```
+1. Choose **3** and paste the directory containing `markets.parquet`,
+   `l2` and `chainlink_streams`, for example `D:\Market Data\pm_dataset`.
+   You can also paste the full path to `markets.parquet`. Quoted paths
+   from Explorer work. Choose scope **4** for all markets and press Enter
+   for `btc_move`. This checks the required BTC signal feed too.
+2. Read the validation output. Each Parquet file lists rows, row groups,
+   column names and Arrow types. Check the summary for **Integrity errors: 0**.
+   The reference release has 4,032 markets, 3,990 recorded winners and 42
+   unknown outcomes. Investigate differences, timestamp units and warnings
+   before interpreting a replay. Other releases may have different counts.
+3. Choose **2** and press Enter to reuse the path for this session. Copy a
+   market slug and note its UTC date. The listing shows ID, date and slug.
+4. Choose **4**, press Enter for the path, choose scope **1**, and paste
+   the exact slug. Press Enter twice for default strategy and settings.
+   Check **Markets replayed: 1**, fills, fees and the final balance.
+5. Choose **4**, press Enter, choose scope **2**, and enter a full UTC day
+   from the listing in `YYYY-MM-DD` format. Press Enter twice. Compare
+   **Markets replayed** with the catalogue for that day. A complete day of
+   five-minute markets normally has 288 starts. Scope **3** accepts a date
+   range with an inclusive first day and exclusive end day. Scope **4**
+   replays the entire archive and can use substantial temporary disk space.
 
-Validation lists physical file paths, row counts, row groups, Arrow columns
-and types, including for files with incompatible schemas. It checks catalogue
-identities and windows, partition coverage, selected L2 snapshots and changes,
-resolutions, Chainlink decimals and optional TWAP values. Trades and on-chain
-fills get metadata inspection only. Schema errors are collected across files.
-The row scan stops at the first fatal data error. Correct that issue and
-rerun. A nonzero exit or `ERROR` line needs investigation before merging.
-Review warnings about row counts, backwards timestamps and top-of-book
-differences even with a zero exit. Compare the complete reference revision
-with 4,032 markets, 3,990 recorded winners and 42 unknown outcomes. Explain
-differences before trusting results. Other revisions can have different counts.
+Validation scans schemas across the dataset. The chosen scope limits replay
+row checks. Validation checks catalogue identities and windows, partition
+coverage, L2 snapshots and changes, resolutions, Chainlink decimals and
+optional TWAP values. Trades and on-chain fills receive metadata inspection
+only. The row scan stops at the first fatal error. Record the affected
+file name, detected schema and diagnostic without sharing private paths.
+Correct any issues and rerun validation before merging.
 
-To shorten the row scan you can append `--market <slug>` or
-`--day YYYY-MM-DD` to `--validate`. The file schema inventory still spans
-the dataset. Validation does not write a replay cache.
-
-## 3. Run one market and one full UTC day
-
-The commands select the busiest UTC start date in your catalogue and a
-slug from that date. A full five-minute day normally contains 288 starts.
-Check the actual count and date. You can override either variable from the
-inspection listing before running the last two commands.
-
-```powershell
-$listing = & $exe --data $data --inspect
-if ($LASTEXITCODE) { throw 'Inspection failed' }
-$listing | Set-Content .\build\pm-win\markets.txt
-$markets = foreach ($line in $listing) {
-    if ($line -match '^\d+ (\d{4}-\d{2}-\d{2}) (.+)$') {
-        [pscustomobject]@{ Day = $Matches[1]; Slug = $Matches[2] }
-    }
-}
-$group = $markets | Group-Object Day | Sort-Object Count -Descending | Select-Object -First 1
-if (!$group) { throw 'No markets found' }
-$day = $group.Name
-$slug = $group.Group[0].Slug
-Write-Host "UTC day $day with $($group.Count) markets. Single market $slug"
-& $exe --data $data --market $slug --strategy btc_move | Tee-Object .\build\pm-win\single.txt
-if ($LASTEXITCODE) { throw 'Single-market replay failed' }
-& $exe --data $data --day $day --strategy btc_move | Tee-Object .\build\pm-win\day.txt
-if ($LASTEXITCODE) { throw 'Day replay failed' }
-if (@(Select-String ' Close:' .\build\pm-win\single.txt).Count -ne 1) { throw 'Expected one close' }
-if (@(Select-String ' Close:' .\build\pm-win\day.txt).Count -ne $group.Count) { throw 'Day coverage mismatch' }
-```
-
-Review missing opening BTC, invalid books, fills, fees and final cash.
-A real market may produce no orders. Unsettled holdings should produce
-`Incomplete` with no final return. There is no predetermined real-data P&L.
-If validation fails, record the commit, command, failing file name, detected
-schema and diagnostic, redacting private paths. Keep the PR unmerged until
-the real-data discrepancy is understood.
+A real market may produce zero orders. Check missing opening BTC, invalid
+books and backwards receipts. Unsettled holdings should produce
+`Incomplete` with no final return. Real-data profit has no fixed expected value.
