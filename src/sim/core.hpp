@@ -33,6 +33,7 @@ struct Tick {
 };
 struct Reference {
     Money btc;
+    std::optional<Money> bid{}, ask{};
 };
 struct Resolution {
     Outcome winner;
@@ -51,6 +52,7 @@ struct Cursor {
 };
 struct Source {
     virtual ~Source() = default;
+    std::vector<std::string> warnings;
     virtual std::vector<Market> markets() const = 0;
     virtual std::unique_ptr<Cursor> open() const = 0;
 };

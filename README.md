@@ -102,3 +102,43 @@ To try another decision rule, copy `Move` in `src/sim/strategy.cpp`, edit
 The engine creates fresh strategy state per market and run. A source supplies
 public market windows and a fresh ordered event cursor. Only the engine
 receives resolution events. The demo's $10 rule stays separate.
+
+## Local PMData replay (milestone 2)
+
+See [Windows build and pre-merge checks](docs/PMDATA-WINDOWS.md) for the
+complete PowerShell procedure. The default build still needs no Arrow, GUI
+or dataset. Enable the adapter with `-DENABLE_PMDATA=ON`. The vcpkg manifest
+selects Arrow 20 with Parquet and Zstandard. Linux builds with matching Arrow
+and Parquet CMake packages on the search path can use
+
+```sh
+cmake -S . -B build/pm -DENABLE_PMDATA=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build build/pm -j 2
+ctest --test-dir build/pm -C Release --output-on-failure
+./build/pm/MarketBacktest --data "build/pm/PMData fixture" --validate
+./build/pm/MarketBacktest --data "build/pm/PMData fixture" --market example
+./build/pm/MarketBacktest --data "build/pm/PMData fixture" --day 1970-01-01
+```
+
+Pass the local dataset root or its `markets.parquet` file. Use `--inspect` to
+list UTC start dates, market IDs and slugs. Select by exact slug, UTC day,
+or `--from YYYY-MM-DD --until YYYY-MM-DD` (inclusive start, exclusive end).
+Omitting selection runs all markets. The strategy and setting flags work as
+for the fixture. The portfolio is shared across the selection.
+
+The PMData adapter assumes a YES book. It projects columns by name in
+2,048-row batches, scans each selected partition and available neighbours
+once per feed for replay, and merges sorted runs in the OS temporary directory.
+Allow disk space for the decoded selection. Cursors share that cache for the
+lifetime of the source. Input files are read-only. Prices round to the nearest
+microdollar, positive half ties up. Depth rounds down per level. Chainlink
+integers scaled by 10^18 truncate sub-microdollar digits. Timestamp columns
+use their Arrow units. Plain integer market start/end and observation times
+are Unix seconds. L2 times, resolution receipts and signal receipts are Unix
+microseconds. Check these assumptions against your release before interpreting
+results. TWAP is validated separately. Trades and on-chain fills are discovered
+for inspection only.
+
+Data reference: [PMData](https://pmdata.dev), [Polymarket BTC Up/Down
+five-minute history](https://huggingface.co/datasets/mileswangs/polymarket-btc-updown-5m-orderbook-tick-data/tree/f846bf0a142e3697b463b28f327542d315ea0d7f),
+CC BY 4.0. No historical data is bundled.

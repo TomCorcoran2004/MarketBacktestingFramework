@@ -3,3 +3,5 @@
 /out/
 /vcpkg_installed/
 /CMakeUserPresets.json
+*.parquet
+/runs/
