@@ -1,0 +1,37 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "windows-pmdata",
+      "displayName": "Windows x64 Release with PMData",
+      "inherits": "windows-fixture",
+      "cacheVariables": {
+        "ENABLE_PMDATA": "ON",
+        "VCPKG_TARGET_TRIPLET": "x64-windows-static",
+        "USE_VS_VCPKG": "ON"
+      }
+    },
+    {
+      "name": "windows-fixture",
+      "displayName": "Windows x64 Release fixtures only",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
+      "generator": "Ninja",
+      "architecture": { "value": "x64", "strategy": "external" },
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "BUILD_TESTING": "ON",
+        "BUILD_BACKTEST_CLI": "ON",
+        "ENABLE_PMDATA": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "windows-pmdata", "configurePreset": "windows-pmdata" },
+    { "name": "windows-fixture", "configurePreset": "windows-fixture" }
+  ],
+  "testPresets": [
+    { "name": "windows-pmdata", "configurePreset": "windows-pmdata", "output": { "outputOnFailure": true } },
+    { "name": "windows-fixture", "configurePreset": "windows-fixture", "output": { "outputOnFailure": true } }
+  ]
+}

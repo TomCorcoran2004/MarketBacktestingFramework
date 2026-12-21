@@ -1,1 +1,13 @@
-{"name":"market-backtesting-framework","version-string":"0.1.0","dependencies":[]}
+{
+  "name": "market-backtesting-framework",
+  "version-string": "0.2.0",
+  "builtin-baseline": "ef7dbf94b9198bc58f45951adcf1f041fcbc5ea0",
+  "features": {
+    "pmdata": {
+      "description": "Offline Zstandard-compressed Parquet replay",
+      "dependencies": [
+        { "name": "arrow", "default-features": false, "features": ["parquet"] }
+      ]
+    }
+  }
+}
